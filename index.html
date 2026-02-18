@@ -1,0 +1,841 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>アレオケ！- 飲食店のためのアレルギー情報管理システム</title>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @media print {
+      .no-print { display: none !important; }
+      body { background: white; margin: 0; padding: 0; }
+      @page { size: A4 portrait; margin: 10mm 8mm; }
+      .print-color-exact { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .print-card { page-break-inside: avoid; margin-bottom: 2rem; border: 2px solid #333 !important; }
+      .tent-card-page { page-break-inside: avoid; page-break-after: always; }
+      tr { page-break-inside: avoid; }
+      thead { display: table-header-group; }
+    }
+    @media screen { .print-only { display: none; } }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+    .animate-fade-in { animation: fadeIn 0.4s ease-out; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .animate-spin { animation: spin 1s linear infinite; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="text/babel">
+    const { useState, useEffect, useCallback } = React;
+
+    const AlertCircle = ({ size = 24, className = "" }) => (<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={className}><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>);
+    const Plus = ({ size = 24 }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>;
+    const Edit = ({ size = 24 }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>;
+    const Eye = ({ size = 24 }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>;
+    const Trash2 = ({ size = 24 }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>;
+    const Download = ({ size = 24 }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>;
+    const Upload = ({ size = 24 }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>;
+    const Printer = ({ size = 24 }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>;
+    const BookOpen = ({ size = 24 }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>;
+    const X = ({ size = 24 }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>;
+    const ChevronRight = ({ size = 24 }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="9 18 15 12 9 6"/></svg>;
+    const CheckCircle = ({ size = 24, className = "" }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={className}><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>;
+    const Info = ({ size = 24, className = "" }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={className}><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>;
+    const Lightbulb = ({ size = 24, className = "" }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={className}><path d="M9 18h6"/><path d="M10 22h4"/><path d="M15.09 14c.18-.98.65-1.74 1.41-2.5A4.65 4.65 0 0 0 18 8 6 6 0 0 0 6 8c0 1.33.47 2.55 1.5 3.5.76.76 1.23 1.52 1.41 2.5"/></svg>;
+
+    const AllergenApp = () => {
+      const [menus, setMenus] = useState([]);
+      const [view, setView] = useState('home');
+      const [editingId, setEditingId] = useState(null);
+      const [selectedCard, setSelectedCard] = useState(null);
+      const [showTutorial, setShowTutorial] = useState(false);
+      const [tutorialStep, setTutorialStep] = useState(0);
+      const [suggestions, setSuggestions] = useState([]);
+      const [cardColor, setCardColor] = useState('orange');
+      const [cardStyle, setCardStyle] = useState('border');
+      const [textColor, setTextColor] = useState('dark');
+      const [cardFormat, setCardFormat] = useState('standard');
+      const [isAnalyzingIngredients, setIsAnalyzingIngredients] = useState(false);
+      const [ingredientImage, setIngredientImage] = useState(null);
+      const [showSavePreview, setShowSavePreview] = useState(false);
+      const [showPrintSettings, setShowPrintSettings] = useState(false);
+      const [printColumns, setPrintColumns] = useState({ allergens: true, dietary: true, ingredients: false, price: false, description: false });
+      const [hiddenMenuIds, setHiddenMenuIds] = useState({});
+      const [showMenuToggle, setShowMenuToggle] = useState(false);
+      const toggleMenuVisibility = useCallback((id) => { setHiddenMenuIds(prev => ({...prev, [id]: !prev[id]})); }, []);
+      const visibleMenus = menus.filter(m => !hiddenMenuIds[m.id]);
+
+      const allergens = ['卵','乳','小麦','えび','かに','そば','落花生','アーモンド','あわび','いか','いくら','オレンジ','カシューナッツ','キウイフルーツ','牛肉','くるみ','ごま','さけ','さば','大豆','鶏肉','バナナ','豚肉','まつたけ','もも','やまいも','りんご','ゼラチン'];
+      const allergenIcons = {'卵':'🥚','乳':'🥛','小麦':'🌾','えび':'🦐','かに':'🦀','そば':'🍜','落花生':'🥜','アーモンド':'🌰','あわび':'🐚','いか':'🦑','いくら':'🔴','オレンジ':'🍊','カシューナッツ':'🌰','キウイフルーツ':'🥝','牛肉':'🥩','くるみ':'🌰','ごま':'⚪','さけ':'🐟','さば':'🐟','大豆':'🫘','鶏肉':'🍗','バナナ':'🍌','豚肉':'🥓','まつたけ':'🍄','もも':'🍑','やまいも':'🍠','りんご':'🍎','ゼラチン':'🧊'};
+      const dietaryRestrictions = { vegan:{name:'ヴィーガン',description:'動物性食品を一切使用しない食事。',emoji:'🌱'}, vegetarian:{name:'ベジタリアン',description:'肉・魚を使用しない食事。',emoji:'🥗'}, halal:{name:'ハラール',description:'イスラム教の教えに従った食事。',emoji:'☪️'}, kosher:{name:'コーシャー',description:'ユダヤ教の教えに従った食事。',emoji:'✡️'}, glutenFree:{name:'グルテンフリー',description:'グルテンを使用しない食事。',emoji:'🌾🚫'} };
+      const allergenSuggestions = {'カレー':['小麦','乳','大豆'],'ラーメン':['小麦','卵','大豆','鶏肉','豚肉'],'パスタ':['小麦','卵'],'カルボナーラ':['小麦','卵','乳','豚肉'],'ペペロンチーノ':['小麦'],'ボロネーゼ':['小麦','牛肉','豚肉','乳'],'ピザ':['小麦','乳'],'ハンバーグ':['小麦','卵','乳','牛肉','豚肉','大豆'],'オムライス':['卵','小麦','鶏肉','乳'],'とんかつ':['小麦','卵','豚肉','大豆'],'エビフライ':['えび','小麦','卵','大豆'],'から揚げ':['小麦','卵','大豆','鶏肉'],'寿司':['さけ','さば','いか','いくら','えび','かに','大豆'],'刺身':['さけ','さば','いか'],'うどん':['小麦','大豆'],'そば':['そば','小麦'],'てんぷら':['小麦','卵','えび'],'お好み焼き':['小麦','卵','大豆','豚肉'],'たこ焼き':['小麦','卵','大豆'],'グラタン':['小麦','乳','えび'],'ドリア':['小麦','乳','卵','鶏肉'],'ステーキ':['牛肉','大豆'],'焼肉':['牛肉','豚肉','鶏肉','大豆','ごま'],'餃子':['小麦','豚肉','大豆','ごま'],'シュウマイ':['小麦','豚肉','えび','大豆'],'春巻き':['小麦','豚肉','大豆'],'チャーハン':['卵','豚肉','大豆'],'マーボー豆腐':['大豆','豚肉','ごま'],'酢豚':['小麦','卵','豚肉','大豆'],'エビチリ':['えび','小麦','卵','大豆'],'天津飯':['卵','かに','大豆'],'ケーキ':['小麦','卵','乳'],'パン':['小麦','卵','乳','大豆'],'クッキー':['小麦','卵','乳'],'プリン':['卵','乳','ゼラチン'],'アイス':['乳','卵'],'サンドイッチ':['小麦','卵','乳'],'ハンバーガー':['小麦','卵','乳','牛肉','大豆','ごま']};
+      const sampleMenus = [
+        {id:Date.now()+1,name:'カルボナーラ',price:'1,200円',description:'濃厚な卵黄とベーコンの風味が絶品',ingredients:'パスタ(小麦)、卵黄、ベーコン(豚肉)、パルメザンチーズ(乳)、黒胡椒',allergens:{'小麦':true,'卵':true,'乳':true,'豚肉':true},dietaryInfo:{vegan:false,vegetarian:false,halal:false,kosher:false,glutenFree:false},cookingArea:'shared',notes:'卵なしバージョンもご用意可能'},
+        {id:Date.now()+2,name:'グリーンサラダ',price:'680円',description:'新鮮な野菜のヘルシーサラダ',ingredients:'レタス、トマト、きゅうり、玉ねぎ、オリーブオイル',allergens:{},dietaryInfo:{vegan:true,vegetarian:true,halal:true,kosher:true,glutenFree:true},cookingArea:'dedicated',notes:'ドレッシングは別添え'},
+        {id:Date.now()+3,name:'エビフライ定食',price:'1,480円',description:'サクサク衣とプリプリエビの定食',ingredients:'えび、小麦粉、卵、パン粉、ご飯、タルタルソース(卵、大豆)',allergens:{'えび':true,'小麦':true,'卵':true,'大豆':true},dietaryInfo:{vegan:false,vegetarian:false,halal:false,kosher:false,glutenFree:false},cookingArea:'shared',notes:'揚げ油は共用'},
+        {id:Date.now()+4,name:'ベジタリアンカレー',price:'980円',description:'野菜たっぷりスパイシーカレー',ingredients:'じゃがいも、にんじん、玉ねぎ、カレールー(小麦、大豆)、ご飯',allergens:{'小麦':true,'大豆':true},dietaryInfo:{vegan:false,vegetarian:true,halal:true,kosher:false,glutenFree:false},cookingArea:'shared',notes:'辛さ調整可能'},
+        {id:Date.now()+5,name:'豆腐ステーキ和風ソース',price:'850円',description:'ヘルシー豆腐に和風ソース',ingredients:'木綿豆腐(大豆)、醤油(小麦、大豆)、みりん、ごま油(ごま)',allergens:{'大豆':true,'小麦':true,'ごま':true},dietaryInfo:{vegan:true,vegetarian:true,halal:true,kosher:false,glutenFree:false},cookingArea:'dedicated',notes:'ヴィーガン対応'}
+      ];
+      const tutorialSteps = [{title:'ようこそ「アレオケ！」へ',content:'飲食店のアレルゲン情報を簡単に管理し、お客様に分かりやすく提供するアプリです。',image:'🍽️'},{title:'メニュー名からサジェスト',content:'メニュー名を入力すると、アレルゲンを自動でサジェストします！',image:'💡'},{title:'アレルゲンを選択',content:'28品目のアレルゲンをチェックボックスで簡単に選択。',image:'✅'},{title:'食事制限について',content:'ヴィーガン🌱、ベジタリアン🥗、ハラール☪️、コーシャー✡️、グルテンフリー🌾🚫の5つに対応。',image:'🍴'},{title:'コンタミ警告機能',content:'コンタミネーションのリスクを自動的に検出・警告します。',image:'⚠️'},{title:'アレルギー一覧表',content:'一覧表を自動生成。印刷して店内掲示できます。',image:'📊'},{title:'さあ始めましょう！',content:'サンプルで試すか、すぐにメニュー登録を始めましょう。',image:'🚀'}];
+      const colorThemes = {
+        orange:{gradient:'from-orange-500 to-red-500',border:'border-orange-400',text:'text-orange-600',bg:'from-orange-50 to-red-50',borderColor:'border-orange-200',hex1:'#f97316',hex2:'#ef4444'},
+        blue:{gradient:'from-blue-500 to-cyan-500',border:'border-blue-400',text:'text-blue-600',bg:'from-blue-50 to-cyan-50',borderColor:'border-blue-200',hex1:'#3b82f6',hex2:'#06b6d4'},
+        green:{gradient:'from-green-500 to-emerald-500',border:'border-green-400',text:'text-green-600',bg:'from-green-50 to-emerald-50',borderColor:'border-green-200',hex1:'#22c55e',hex2:'#10b981'},
+        purple:{gradient:'from-purple-500 to-pink-500',border:'border-purple-400',text:'text-purple-600',bg:'from-purple-50 to-pink-50',borderColor:'border-purple-200',hex1:'#a855f7',hex2:'#ec4899'},
+        red:{gradient:'from-red-500 to-rose-500',border:'border-red-400',text:'text-red-600',bg:'from-red-50 to-rose-50',borderColor:'border-red-200',hex1:'#ef4444',hex2:'#f43f5e'}
+      };
+
+      useEffect(() => { const saved = localStorage.getItem('alleoke_menus'); if (saved) setMenus(JSON.parse(saved)); }, []);
+      useEffect(() => { if (menus.length > 0) localStorage.setItem('alleoke_menus', JSON.stringify(menus)); }, [menus]);
+      const loadSamples = () => setMenus(sampleMenus);
+      const createMenu = () => { const id = Date.now(); setMenus([...menus, {id,name:'',price:'',description:'',ingredients:'',allergens:{},dietaryInfo:{vegan:false,vegetarian:false,halal:false,kosher:false,glutenFree:false},cookingArea:'shared',notes:''}]); setEditingId(id); setView('edit'); };
+      const updateMenu = useCallback((id, field, value) => { setMenus(prev => prev.map(m => m.id === id ? {...m, [field]: value} : m)); }, []);
+      const deleteMenu = (id) => { if (confirm('このメニューを削除してもよろしいですか？')) setMenus(menus.filter(m => m.id !== id)); };
+      const formatPrice = (price) => { if (!price) return ''; const n = price.replace(/[^0-9]/g, ''); if (!n) return price; return n.replace(/\B(?=(\d{3})+(?!\d))/g, ',') + '円'; };
+      const hasFullWidthNumbers = (val) => /[０-９]/.test(val);
+      const analyzeIngredientsImage = async (file, menuId) => { setIsAnalyzingIngredients(true); try { const reader = new FileReader(); reader.onload = async (e) => { const b64 = e.target.result.split(',')[1]; setIngredientImage(e.target.result); const resp = await fetch('https://api.anthropic.com/v1/messages', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:1000,messages:[{role:'user',content:[{type:'image',source:{type:'base64',media_type:'image/jpeg',data:b64}},{type:'text',text:'この画像を分析して、以下のJSON形式で返してください。JSON以外は出力しないでください。\n{"ingredients":"検出された原材料をカンマ区切り","allergens":["該当するアレルゲン"],"dietary":{"vegan":true/false,"vegetarian":true/false,"halal":true/false,"glutenFree":true/false}}\n対象アレルゲン28品目: 卵、乳、小麦、えび、かに、そば、落花生、アーモンド、あわび、いか、いくら、オレンジ、カシューナッツ、キウイフルーツ、牛肉、くるみ、ごま、さけ、さば、大豆、鶏肉、バナナ、豚肉、まつたけ、もも、やまいも、りんご、ゼラチン'}]}]})}); const data = await resp.json(); const txt = data.content.find(c=>c.type==='text')?.text||''; const jm = txt.match(/\{[\s\S]*\}/); if(jm){const r=JSON.parse(jm[0]); if(r.ingredients)updateMenu(menuId,'ingredients',r.ingredients); if(r.allergens){const menu=menus.find(m=>m.id===menuId); const na={...menu.allergens}; r.allergens.forEach(a=>{if(allergens.includes(a))na[a]=true;}); updateMenu(menuId,'allergens',na);} if(r.dietary)updateMenu(menuId,'dietaryInfo',{vegan:r.dietary.vegan||false,vegetarian:r.dietary.vegetarian||false,halal:r.dietary.halal||false,kosher:false,glutenFree:r.dietary.glutenFree||false}); alert('画像から情報を抽出しました！');} }; reader.readAsDataURL(file); } catch(err){alert('画像の分析に失敗しました。');} finally{setIsAnalyzingIngredients(false);} };
+      const suggestFromIngredients = (ingredients, menuId) => { if(!ingredients||ingredients.length<3)return; const menu=menus.find(m=>m.id===menuId); const na={...menu.allergens}; const nd={...menu.dietaryInfo}; const kw={'卵':['卵','たまご','タマゴ'],'乳':['乳','牛乳','ミルク','チーズ','バター','クリーム'],'小麦':['小麦','小麦粉','薄力粉','強力粉','パン','パスタ','麺','うどん'],'えび':['えび','海老','エビ'],'かに':['かに','蟹','カニ'],'そば':['そば','蕎麦'],'大豆':['大豆','豆腐','醤油','味噌','納豆'],'豚肉':['豚','豚肉','ベーコン','ハム','ソーセージ'],'鶏肉':['鶏','鶏肉','チキン'],'牛肉':['牛','牛肉','ビーフ'],'ごま':['ごま','胡麻','ゴマ'],'さけ':['鮭','サーモン'],'さば':['鯖','サバ'],'いか':['いか','イカ'],'りんご':['りんご','リンゴ']}; let found=false; for(const[a,ws]of Object.entries(kw)){if(ws.some(w=>ingredients.includes(w))){na[a]=true;found=true;}} const animal=['卵','乳','鶏肉','豚肉','牛肉','えび','かに','いか','さけ','さば'].some(a=>na[a]); const meat=['鶏肉','豚肉','牛肉'].some(a=>na[a]); nd.vegan=!animal;nd.vegetarian=!meat;nd.halal=!na['豚肉'];nd.glutenFree=!na['小麦']; if(found){updateMenu(menuId,'allergens',na);updateMenu(menuId,'dietaryInfo',nd);} };
+      const suggestAllergens = (name) => { if(!name||name.length<2)return[]; if(allergenSuggestions[name])return allergenSuggestions[name]; const s=[]; for(const[k,v]of Object.entries(allergenSuggestions)){if(name.includes(k)||k.includes(name))s.push(...v);} return[...new Set(s)]; };
+      const getContaminationRisks = (menu) => { const r=[]; if(menu.cookingArea==='shared'){const p=Object.keys(menu.allergens).filter(a=>menu.allergens[a]); if(p.length>0)r.push({message:`共有調理エリアのため、(${p.join('、')})のコンタミの可能性あり`,short:'共有調理'});} if(menu.allergens['小麦'])r.push({message:'小麦粉飛散によるコンタミリスク',short:'小麦飛散'}); if(menu.allergens['えび']||menu.allergens['かに'])r.push({message:'甲殻類の調理器具付着リスク',short:'甲殻類'}); if(['落花生','アーモンド','カシューナッツ','くるみ'].some(n=>menu.allergens[n]))r.push({message:'ナッツ類は微量でも重篤な反応の可能性',short:'ナッツ'}); return r; };
+      const getContaShort = (menu) => { const r=[]; if(menu.cookingArea==='shared')r.push('共有調理'); if(menu.allergens['小麦'])r.push('小麦飛散'); if(menu.allergens['えび']||menu.allergens['かに'])r.push('甲殻類'); if(['落花生','アーモンド','カシューナッツ','くるみ'].some(n=>menu.allergens[n]))r.push('ナッツ'); return r; };
+      const exportData = () => { const b=new Blob([JSON.stringify(menus,null,2)],{type:'application/json'}); const u=URL.createObjectURL(b); const a=document.createElement('a'); a.href=u; a.download='alleoke_data.json'; a.click(); };
+      const importData = (e) => { const f=e.target.files[0]; if(!f)return; const r=new FileReader(); r.onload=(ev)=>{try{const d=JSON.parse(ev.target.result); if(confirm('現在のデータに追加しますか？(キャンセルで上書き)')){setMenus([...menus,...d]);}else{setMenus(d);}}catch(err){alert('読み込み失敗');}}; r.readAsText(f); };
+
+      // パンくずコンポーネント
+      const Breadcrumb = ({ items }) => (
+        <div className="bg-white border-b border-gray-200 px-4 py-2 no-print">
+          <div className="max-w-7xl mx-auto flex items-center gap-1 text-sm">
+            {items.map((item, i) => (
+              <React.Fragment key={i}>
+                {i > 0 && <span className="text-gray-400 mx-1">›</span>}
+                {item.onClick ? (
+                  <button onClick={item.onClick} className="text-orange-600 hover:text-orange-800 hover:underline font-medium">{item.label}</button>
+                ) : (
+                  <span className="text-gray-500 font-medium">{item.label}</span>
+                )}
+              </React.Fragment>
+            ))}
+          </div>
+        </div>
+      );
+
+      // 共有調理エリアの全アレルゲン集約
+      const sharedAllergensList = (() => { const s = new Set(); menus.forEach(m => { if(m.cookingArea==='shared') Object.keys(m.allergens).filter(a=>m.allergens[a]).forEach(a=>s.add(a)); }); return [...s]; })();
+
+      return (
+        <div className="min-h-screen bg-gradient-to-b from-orange-50 to-white">
+
+          {/* チュートリアル */}
+          {showTutorial && (
+            <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+              <div className="bg-white rounded-2xl max-w-2xl w-full shadow-2xl overflow-hidden">
+                <div className="bg-gradient-to-r from-orange-500 to-red-500 text-white p-6">
+                  <div className="flex justify-between items-center"><h2 className="text-2xl font-bold">使い方ガイド</h2><button onClick={() => setShowTutorial(false)} className="text-white hover:bg-white hover:bg-opacity-20 rounded-full p-2"><X size={24} /></button></div>
+                  <div className="mt-4 flex gap-2">{tutorialSteps.map((_,i) => <div key={i} className={`h-2 flex-1 rounded-full ${i===tutorialStep?'bg-white':'bg-white bg-opacity-30'}`} />)}</div>
+                </div>
+                <div className="p-8"><div className="text-center mb-6"><div className="text-6xl mb-4">{tutorialSteps[tutorialStep].image}</div><h3 className="text-2xl font-bold mb-3">{tutorialSteps[tutorialStep].title}</h3><p className="text-gray-600 text-lg">{tutorialSteps[tutorialStep].content}</p></div></div>
+                <div className="bg-gray-50 p-6 flex justify-between">
+                  <button onClick={() => setTutorialStep(Math.max(0,tutorialStep-1))} disabled={tutorialStep===0} className={`px-6 py-2 rounded-lg font-bold ${tutorialStep===0?'bg-gray-200 text-gray-400':'bg-gray-300 text-gray-700 hover:bg-gray-400'}`}>前へ</button>
+                  <div className="text-gray-600 font-bold">{tutorialStep+1} / {tutorialSteps.length}</div>
+                  {tutorialStep < tutorialSteps.length-1 ?
+                    <button onClick={() => setTutorialStep(tutorialStep+1)} className="px-6 py-2 bg-orange-500 text-white rounded-lg font-bold hover:bg-orange-600 flex items-center gap-2">次へ<ChevronRight size={20} /></button> :
+                    <button onClick={() => {setShowTutorial(false);setTutorialStep(0);}} className="px-6 py-2 bg-gradient-to-r from-orange-500 to-red-500 text-white rounded-lg font-bold">始める！</button>}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ヘッダー */}
+          <div className="bg-gradient-to-r from-orange-500 to-red-500 text-white shadow-lg no-print">
+            <div className="max-w-7xl mx-auto px-4 py-4">
+              <div className="flex justify-between items-center">
+                <button onClick={() => setView('home')} className="hover:opacity-80 transition-opacity text-left">
+                  <h1 className="text-3xl font-bold">🍽️ アレオケ！</h1>
+                  <p className="text-orange-100 text-sm">飲食店のためのアレルギー情報管理システム</p>
+                </button>
+                <button onClick={() => setShowTutorial(true)} className="px-4 py-2 bg-white bg-opacity-20 text-white rounded-lg hover:bg-opacity-30 flex items-center gap-2 text-sm"><BookOpen size={16} />使い方</button>
+              </div>
+            </div>
+          </div>
+
+          {/* パンくず（ホーム以外で表示） */}
+          {view !== 'home' && (
+            <Breadcrumb items={[
+              { label: '🏠', onClick: () => setView('home') },
+              ...(view === 'list' ? [{ label: '📝 メニュー管理' }] : []),
+              ...(view === 'edit' ? [{ label: '📝 メニュー管理', onClick: () => setView('list') }, { label: menus.find(m => m.id === editingId)?.name || '新規メニュー' }] : []),
+              ...(view === 'table' ? [{ label: '📊 アレルギー一覧表' }] : []),
+              ...(view === 'cardSelect' ? [{ label: '🃏 カード作成' }] : []),
+              ...(view === 'card' ? [{ label: '🃏 カード作成', onClick: () => setView('cardSelect') }, { label: selectedCard?.name || '' }] : []),
+              ...(view === 'settings' ? [{ label: '⚙️ 設定・データ管理' }] : []),
+            ]} />
+          )}
+
+          <div className="max-w-7xl mx-auto px-4 py-6">
+
+            {/* ===== ホーム画面 ===== */}
+            {view === 'home' && (
+              <div className="animate-fade-in">
+                {menus.length === 0 ? (
+                  /* 空状態 */
+                  <div className="max-w-2xl mx-auto text-center py-8">
+                    <div className="text-7xl mb-6">🍽️</div>
+                    <h2 className="text-3xl font-bold text-gray-800 mb-2">アレオケ！へようこそ</h2>
+                    <p className="text-gray-500 mb-8">飲食店のためのアレルギー情報管理システム</p>
+                    <p className="text-gray-600 mb-8">まずはメニューを登録して始めましょう</p>
+                    <div className="space-y-4 max-w-md mx-auto">
+                      <button onClick={createMenu} className="w-full px-8 py-4 bg-gradient-to-r from-orange-500 to-red-500 text-white rounded-xl font-bold text-lg shadow-lg hover:from-orange-600 hover:to-red-600 flex items-center justify-center gap-3">
+                        <Plus size={24} />最初のメニューを登録する
+                      </button>
+                      <button onClick={loadSamples} className="w-full px-8 py-4 bg-white border-2 border-orange-300 text-orange-600 rounded-xl font-bold text-lg hover:bg-orange-50 flex items-center justify-center gap-3">
+                        📚 サンプルデータで試してみる
+                      </button>
+                      <label className="w-full px-8 py-4 bg-white border-2 border-gray-300 text-gray-600 rounded-xl font-bold text-lg hover:bg-gray-50 flex items-center justify-center gap-3 cursor-pointer">
+                        📥 データを取り込む（JSONファイル）
+                        <input type="file" accept=".json" onChange={importData} className="hidden" />
+                      </label>
+                    </div>
+                    <div className="mt-12 bg-gradient-to-r from-orange-50 to-red-50 rounded-xl p-6 max-w-lg mx-auto border border-orange-200">
+                      <h3 className="font-bold text-lg mb-4 text-gray-800">アレオケ！でできること</h3>
+                      <div className="space-y-3 text-left">
+                        <div className="flex items-start gap-3"><CheckCircle size={18} className="text-green-500 flex-shrink-0 mt-0.5" /><span className="text-gray-700">メニュー名からアレルゲンを自動サジェスト</span></div>
+                        <div className="flex items-start gap-3"><CheckCircle size={18} className="text-green-500 flex-shrink-0 mt-0.5" /><span className="text-gray-700">コンタミネーションリスクの自動検出</span></div>
+                        <div className="flex items-start gap-3"><CheckCircle size={18} className="text-green-500 flex-shrink-0 mt-0.5" /><span className="text-gray-700">印刷可能なアレルギー表・カードの作成</span></div>
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  /* 通常状態：ナビボタン */
+                  <div className="max-w-2xl mx-auto">
+                    <div className="grid grid-cols-2 gap-4 mb-6">
+                      <button onClick={() => setView('list')} className="bg-white rounded-xl shadow-md hover:shadow-xl transition-all p-6 text-center border-2 border-transparent hover:border-orange-300 group">
+                        <div className="text-4xl mb-3 group-hover:scale-110 transition-transform">📝</div>
+                        <h3 className="text-lg font-bold text-gray-800">メニュー管理</h3>
+                        <p className="text-sm text-gray-500 mt-1">{menus.length}件登録中</p>
+                      </button>
+                      <button onClick={() => setView('table')} className="bg-white rounded-xl shadow-md hover:shadow-xl transition-all p-6 text-center border-2 border-transparent hover:border-purple-300 group">
+                        <div className="text-4xl mb-3 group-hover:scale-110 transition-transform">📊</div>
+                        <h3 className="text-lg font-bold text-gray-800">アレルギー一覧表</h3>
+                        <p className="text-sm text-gray-500 mt-1">印刷・掲示用</p>
+                      </button>
+                      <button onClick={() => setView('cardSelect')} className="bg-white rounded-xl shadow-md hover:shadow-xl transition-all p-6 text-center border-2 border-transparent hover:border-blue-300 group">
+                        <div className="text-4xl mb-3 group-hover:scale-110 transition-transform">🃏</div>
+                        <h3 className="text-lg font-bold text-gray-800">カード作成</h3>
+                        <p className="text-sm text-gray-500 mt-1">山折り対応</p>
+                      </button>
+                      <button onClick={() => setView('settings')} className="bg-white rounded-xl shadow-md hover:shadow-xl transition-all p-6 text-center border-2 border-transparent hover:border-green-300 group">
+                        <div className="text-4xl mb-3 group-hover:scale-110 transition-transform">⚙️</div>
+                        <h3 className="text-lg font-bold text-gray-800">設定・データ管理</h3>
+                        <p className="text-sm text-gray-500 mt-1">同期・エクスポート</p>
+                      </button>
+                    </div>
+                    <button onClick={createMenu} className="w-full px-6 py-4 bg-gradient-to-r from-orange-500 to-red-500 text-white rounded-xl font-bold text-lg shadow-lg hover:from-orange-600 hover:to-red-600 flex items-center justify-center gap-3">
+                      <Plus size={22} />新規メニュー登録
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* ===== メニュー管理ビュー ===== */}
+            {view === 'list' && (
+              <div className="animate-fade-in">
+                <div className="bg-white rounded-xl shadow-md p-4 mb-6">
+                  <div className="flex flex-wrap gap-3 justify-between">
+                    <button onClick={createMenu} className="px-6 py-3 bg-gradient-to-r from-orange-500 to-red-500 text-white rounded-lg font-bold hover:from-orange-600 hover:to-red-600 flex items-center gap-2 shadow-lg"><Plus size={20} />新規メニュー登録</button>
+                  </div>
+                </div>
+                {menus.length === 0 ? (
+                  <div className="bg-white rounded-xl shadow-md p-12 text-center">
+                    <div className="text-6xl mb-4">📝</div>
+                    <h3 className="text-2xl font-bold mb-3">メニューが登録されていません</h3>
+                    <p className="text-gray-500 mb-6">「新規メニュー登録」ボタンから始めてください</p>
+                    <button onClick={createMenu} className="px-8 py-3 bg-gradient-to-r from-orange-500 to-red-500 text-white rounded-lg font-bold shadow-lg">今すぐ登録する</button>
+                  </div>
+                ) : (
+                  <div className="grid gap-4">
+                    {menus.map(menu => {
+                      const ac = Object.keys(menu.allergens).filter(a => menu.allergens[a]);
+                      const dc = Object.keys(menu.dietaryInfo).filter(d => menu.dietaryInfo[d]);
+                      return (
+                        <div key={menu.id} className="bg-white rounded-xl shadow-md hover:shadow-xl transition-shadow p-6">
+                          <div className="flex justify-between items-start">
+                            <div className="flex-1">
+                              <div className="flex items-center gap-3 mb-3 flex-wrap">
+                                <h3 className="text-2xl font-bold">{menu.name || '(未入力)'}</h3>
+                                {ac.length > 0 && <span className="px-3 py-1 bg-red-100 text-red-800 rounded-full text-sm font-bold">アレルゲン {ac.length}品目</span>}
+                                {dc.length > 0 && <span className="px-3 py-1 bg-green-100 text-green-800 rounded-full text-sm font-bold">食事制限対応</span>}
+                                {menu.cookingArea === 'dedicated' && <span className="px-3 py-1 bg-blue-100 text-blue-800 rounded-full text-sm font-bold">専用調理場</span>}
+                              </div>
+                              {ac.length > 0 && <div className="flex flex-wrap gap-2 mb-2">{ac.map(a => <span key={a} className="px-3 py-1 bg-red-50 text-red-700 border border-red-200 rounded-lg text-sm font-medium">{allergenIcons[a]} {a}</span>)}</div>}
+                              {dc.length > 0 && <div className="flex flex-wrap gap-2">{dc.map(d => <span key={d} className="px-2 py-1 bg-green-50 text-green-700 border border-green-200 rounded-lg text-sm">{dietaryRestrictions[d].emoji} {dietaryRestrictions[d].name}</span>)}</div>}
+                            </div>
+                            <div className="flex gap-2 ml-4">
+                              <button onClick={() => {setEditingId(menu.id);setView('edit');}} className="p-3 text-blue-600 hover:bg-blue-50 rounded-lg" title="編集"><Edit size={20} /></button>
+                              <button onClick={() => deleteMenu(menu.id)} className="p-3 text-red-600 hover:bg-red-50 rounded-lg" title="削除"><Trash2 size={20} /></button>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* ===== 編集ビュー ===== */}
+            {view === 'edit' && (() => {
+              const menu = menus.find(m => m.id === editingId);
+              if (!menu) return null;
+              const risks = getContaminationRisks(menu);
+              const pfw = hasFullWidthNumbers(menu.price || '');
+              return (
+                <div className="animate-fade-in">
+                  <div className="bg-white rounded-xl shadow-md p-4 mb-6">
+                    <div className="flex justify-between flex-wrap gap-2">
+                      <h2 className="text-2xl font-bold">{menu.name ? `「${menu.name}」を編集` : '新規メニュー登録'}</h2>
+                      <div className="flex gap-2">
+                        <button onClick={() => setShowSavePreview(true)} className="px-6 py-2 bg-blue-500 text-white rounded-lg font-bold hover:bg-blue-600 flex items-center gap-2"><Eye size={16} />プレビュー</button>
+                        <button onClick={() => setView('list')} className="px-6 py-2 bg-gradient-to-r from-orange-500 to-red-500 text-white rounded-lg font-bold hover:from-orange-600 hover:to-red-600">保存</button>
+                      </div>
+                    </div>
+                  </div>
+
+                  {showSavePreview && (
+                    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4 overflow-y-auto">
+                      <div className="bg-white rounded-2xl max-w-4xl w-full shadow-2xl my-8">
+                        <div className="bg-gradient-to-r from-blue-500 to-purple-500 text-white p-6 rounded-t-2xl">
+                          <div className="flex justify-between items-center"><h3 className="text-2xl font-bold">登録内容プレビュー</h3><button onClick={() => setShowSavePreview(false)} className="text-white hover:bg-white hover:bg-opacity-20 rounded-full p-2"><X size={24} /></button></div>
+                        </div>
+                        <div className="p-8 max-h-[70vh] overflow-y-auto space-y-6">
+                          <div className="border-b-2 pb-6"><h4 className="text-3xl font-bold text-gray-800 mb-2">{menu.name || '(未入力)'}</h4>{menu.price && <p className="text-2xl font-bold text-orange-600">{menu.price}</p>}</div>
+                          {menu.description && <div className="bg-orange-50 rounded-lg p-4 border-2 border-orange-200"><h5 className="text-sm font-bold text-gray-600 mb-2">商品説明</h5><p>{menu.description}</p></div>}
+                          {menu.ingredients && <div className="bg-gray-50 rounded-lg p-4"><h5 className="text-sm font-bold text-gray-600 mb-2">原材料</h5><p>{menu.ingredients}</p></div>}
+                          <div><h5 className="text-sm font-bold text-gray-600 mb-3">アレルゲン</h5>
+                            {Object.keys(menu.allergens).filter(a => menu.allergens[a]).length > 0 ?
+                              <div className="flex flex-wrap gap-2">{Object.keys(menu.allergens).filter(a => menu.allergens[a]).map(a => <span key={a} className="px-3 py-1 bg-red-100 text-red-800 rounded-lg font-bold border-2 border-red-300">{allergenIcons[a]} {a}</span>)}</div> :
+                              <p className="text-green-600 font-bold">✓ アレルゲン不使用</p>}
+                          </div>
+                          <div><h5 className="text-sm font-bold text-gray-600 mb-3">食事制限対応</h5>
+                            {Object.keys(menu.dietaryInfo).filter(d => menu.dietaryInfo[d]).length > 0 ?
+                              <div className="flex flex-wrap gap-2">{Object.keys(menu.dietaryInfo).filter(d => menu.dietaryInfo[d]).map(d => <span key={d} className="px-3 py-1 bg-green-100 text-green-800 rounded-lg font-bold border-2 border-green-300">{dietaryRestrictions[d].emoji} {dietaryRestrictions[d].name}</span>)}</div> :
+                              <p className="text-gray-500">なし</p>}
+                          </div>
+                          <div><h5 className="text-sm font-bold text-gray-600 mb-2">調理エリア</h5><p>{menu.cookingArea === 'shared' ? '共有エリア' : '専用エリア'}</p></div>
+                          {menu.notes && <div className="bg-blue-50 rounded-lg p-4"><h5 className="text-sm font-bold text-gray-600 mb-2">備考</h5><p>{menu.notes}</p></div>}
+                        </div>
+                        <div className="bg-gray-50 p-6 rounded-b-2xl flex justify-end gap-3">
+                          <button onClick={() => setShowSavePreview(false)} className="px-6 py-3 bg-gray-300 text-gray-700 rounded-lg font-bold hover:bg-gray-400">編集に戻る</button>
+                          <button onClick={() => { setShowSavePreview(false); setView('list'); }} className="px-6 py-3 bg-orange-500 text-white rounded-lg font-bold hover:bg-orange-600">この内容で保存</button>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="bg-white rounded-xl shadow-lg p-8 space-y-6">
+                    <div>
+                      <label className="block font-bold mb-2 text-lg">メニュー名 *</label>
+                      <input type="text" value={menu.name} onChange={(e) => { updateMenu(menu.id, 'name', e.target.value); setSuggestions(suggestAllergens(e.target.value)); }} className="w-full border-2 border-gray-200 rounded-lg px-4 py-3 focus:border-orange-500 focus:outline-none text-lg" placeholder="例: カルボナーラ" />
+                      {suggestions.length > 0 && (
+                        <div className="mt-3 bg-gradient-to-r from-blue-50 to-purple-50 border-2 border-blue-200 rounded-lg p-4">
+                          <div className="flex items-start gap-3"><Lightbulb size={24} className="text-blue-600 flex-shrink-0 mt-1" />
+                            <div className="flex-1">
+                              <h4 className="font-bold text-blue-800 mb-2">💡 アレルゲンのサジェスト</h4>
+                              <p className="text-sm text-blue-700 mb-3">「{menu.name}」には以下のアレルゲンが含まれている可能性があります：</p>
+                              <div className="flex flex-wrap gap-2 mb-3">{suggestions.map(a => <span key={a} className="px-3 py-1 bg-blue-100 text-blue-800 rounded-lg text-sm font-medium border border-blue-300">{a}</span>)}</div>
+                              <div className="flex gap-2">
+                                <button onClick={() => { const na = {...menu.allergens}; suggestions.forEach(a => na[a] = true); updateMenu(menu.id, 'allergens', na); setSuggestions([]); }} className="px-4 py-2 bg-blue-500 text-white rounded-lg font-bold text-sm">これらを追加</button>
+                                <button onClick={() => setSuggestions([])} className="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg font-bold text-sm">閉じる</button>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6"><div>
+                      <label className="block font-bold mb-2 text-lg">価格</label>
+                      <input type="text" value={menu.price || ''} onChange={(e) => updateMenu(menu.id, 'price', e.target.value)} onBlur={(e) => { const f = formatPrice(e.target.value); if (f !== e.target.value) updateMenu(menu.id, 'price', f); }} className={`w-full border-2 rounded-lg px-4 py-3 focus:outline-none ${pfw ? 'border-red-400 focus:border-red-500 bg-red-50' : 'border-gray-200 focus:border-orange-500'}`} placeholder="例: 1200 または 1,200円" inputMode="numeric" />
+                      {pfw ? <p className="text-sm text-red-600 mt-1 font-bold">⚠️ 全角数字が含まれています。半角数字で入力してください。</p> : <p className="text-sm text-gray-500 mt-1">※ 半角数字で入力 → 自動で「,」と「円」が追加されます</p>}
+                    </div></div>
+
+                    <div><label className="block font-bold mb-2 text-lg">商品説明・コメント</label><textarea value={menu.description || ''} onChange={(e) => updateMenu(menu.id, 'description', e.target.value)} className="w-full border-2 border-gray-200 rounded-lg px-4 py-3 focus:border-orange-500 focus:outline-none" rows={3} placeholder="例: 濃厚な卵黄とベーコンの風味が絶品" /></div>
+
+                    <div>
+                      <label className="block font-bold mb-2 text-lg">原材料</label>
+                      <div className="mb-4 bg-gradient-to-r from-green-50 to-blue-50 rounded-xl p-4 border-2 border-green-200">
+                        <div className="flex items-start gap-3 mb-3"><div className="w-12 h-12 bg-gradient-to-br from-green-500 to-blue-500 rounded-full flex items-center justify-center text-2xl">📸</div><div><h4 className="font-bold text-lg text-gray-800 mb-1">食材・レシピを写真で読み取る</h4><p className="text-sm text-gray-600">食材の写真やレシピ画像から自動抽出します</p></div></div>
+                        {ingredientImage && <div className="mb-3"><img src={ingredientImage} alt="" className="max-h-48 rounded-lg border-2 border-gray-300" /></div>}
+                        <label className="block"><input type="file" accept="image/*" onChange={(e) => { const f = e.target.files[0]; if (f) analyzeIngredientsImage(f, menu.id); }} disabled={isAnalyzingIngredients} className="hidden" />
+                          <div className={`px-6 py-4 rounded-lg font-bold text-center cursor-pointer ${isAnalyzingIngredients ? 'bg-gray-300 text-gray-500' : 'bg-gradient-to-r from-green-500 to-blue-500 text-white hover:from-green-600 hover:to-blue-600 shadow-lg'}`}>
+                            {isAnalyzingIngredients ? <span className="flex items-center justify-center gap-2"><svg className="animate-spin h-5 w-5" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none"/><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"/></svg>AIが分析中...</span> : '📸 食材・レシピ画像をアップロード'}
+                          </div>
+                        </label>
+                      </div>
+                      <textarea value={menu.ingredients} onChange={(e) => updateMenu(menu.id, 'ingredients', e.target.value)} onBlur={(e) => suggestFromIngredients(e.target.value, menu.id)} className="w-full border-2 border-gray-200 rounded-lg px-4 py-3 focus:border-orange-500 focus:outline-none" rows={4} placeholder="例: パスタ(小麦)、卵黄、ベーコン(豚肉)" />
+                      <p className="text-sm text-gray-500 mt-1">※ 入力後フォーカスを外すとアレルゲンを自動サジェスト</p>
+                    </div>
+
+                    <div><label className="block font-bold mb-3 text-lg">アレルゲン</label>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">{allergens.map(a => (<label key={a} className="flex items-center gap-2 cursor-pointer bg-gray-50 p-3 rounded-lg hover:bg-gray-100"><input type="checkbox" checked={menu.allergens[a]||false} onChange={(e) => updateMenu(menu.id, 'allergens', {...menu.allergens,[a]:e.target.checked})} className="w-5 h-5 rounded" /><span className="font-medium">{allergenIcons[a]} {a}</span></label>))}</div>
+                    </div>
+
+                    <div><label className="block font-bold mb-3 text-lg">食事制限対応</label>
+                      <div className="bg-blue-50 border-l-4 border-blue-500 p-4 rounded-r-lg mb-4"><div className="flex items-start gap-2"><Info size={20} className="text-blue-600 flex-shrink-0 mt-1" /><div className="text-sm text-blue-800"><p className="font-bold mb-1">食事制限について</p><p>宗教的・健康上の理由で特定食材を避けるお客様向けの情報です。</p></div></div></div>
+                      <div className="grid grid-cols-1 gap-3">{Object.keys(dietaryRestrictions).map(d => (<label key={d} className="flex items-start gap-3 cursor-pointer bg-green-50 p-4 rounded-lg hover:bg-green-100 border-2 border-green-200"><input type="checkbox" checked={menu.dietaryInfo[d]||false} onChange={(e) => updateMenu(menu.id, 'dietaryInfo', {...menu.dietaryInfo,[d]:e.target.checked})} className="w-5 h-5 rounded mt-1 flex-shrink-0" /><div><div className="flex items-center gap-2 mb-1"><span className="text-xl">{dietaryRestrictions[d].emoji}</span><span className="font-bold">{dietaryRestrictions[d].name}</span></div><p className="text-sm text-gray-600">{dietaryRestrictions[d].description}</p></div></label>))}</div>
+                    </div>
+
+                    <div><label className="block font-bold mb-2 text-lg">調理エリア</label><select value={menu.cookingArea} onChange={(e) => updateMenu(menu.id, 'cookingArea', e.target.value)} className="w-full border-2 border-gray-200 rounded-lg px-4 py-3 focus:border-orange-500 focus:outline-none"><option value="shared">共有エリア（他のメニューと同じ調理場）</option><option value="dedicated">専用エリア（アレルゲン専用の調理場）</option></select></div>
+                    <div><label className="block font-bold mb-2 text-lg">備考</label><textarea value={menu.notes} onChange={(e) => updateMenu(menu.id, 'notes', e.target.value)} className="w-full border-2 border-gray-200 rounded-lg px-4 py-3 focus:border-orange-500 focus:outline-none" rows={3} placeholder="その他の注意事項" /></div>
+
+                    {risks.length > 0 && (
+                      <div className="bg-yellow-50 border-l-4 border-yellow-500 p-6 rounded-r-lg"><div className="flex items-start gap-3"><AlertCircle size={24} className="text-yellow-600 flex-shrink-0 mt-1" /><div><h3 className="font-bold text-yellow-800 mb-3 text-lg">⚠️ コンタミネーションの注意</h3><ul className="space-y-2">{risks.map((r, i) => <li key={i} className="text-yellow-700 flex items-start gap-2"><span className="text-yellow-500 mt-1">•</span><span>{r.message}</span></li>)}</ul></div></div></div>
+                    )}
+                  </div>
+                </div>
+              );
+            })()}
+
+            {/* ===== 一覧表ビュー ===== */}
+            {view === 'table' && (() => {
+              return (
+              <div className="animate-fade-in">
+                <div className="print-only text-center mb-8 pb-6 border-b-4 border-orange-500">
+                  <h1 className="text-5xl font-bold text-orange-600 mb-3">🍽️ アレルギー一覧表</h1>
+                  <p className="text-gray-600 text-xl mb-2">Allergen Information</p>
+                  <p className="text-sm text-gray-500">作成日: {new Date().toLocaleDateString('ja-JP')}</p>
+                </div>
+
+                <div className="bg-white rounded-xl shadow-md p-4 mb-6 no-print">
+                  <div className="flex justify-between items-center flex-wrap gap-3">
+                    <h2 className="text-2xl font-bold">アレルギー一覧表 <span className="text-base font-normal text-gray-500 ml-2">（{visibleMenus.length}/{menus.length}件表示）</span></h2>
+                    <div className="flex gap-2 flex-wrap">
+                      <button onClick={() => setShowMenuToggle(!showMenuToggle)} className={`px-4 py-2 rounded-lg hover:opacity-90 flex items-center gap-2 ${showMenuToggle ? 'bg-green-600 text-white' : 'bg-green-500 text-white'}`}>👁️ メニュー表示切替</button>
+                      <button onClick={() => setShowPrintSettings(!showPrintSettings)} className="px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 flex items-center gap-2">⚙️ 印刷設定</button>
+                      <button onClick={() => window.print()} className="px-6 py-2 bg-purple-500 text-white rounded-lg font-bold hover:bg-purple-600 flex items-center gap-2"><Printer size={16} />印刷</button>
+                    </div>
+                  </div>
+
+                  {showMenuToggle && (
+                    <div className="mt-4 bg-green-50 border-2 border-green-200 rounded-xl p-4">
+                      <div className="flex justify-between items-center mb-3">
+                        <h3 className="font-bold text-green-800">👁️ 表示するメニューを選択</h3>
+                        <div className="flex gap-2">
+                          <button onClick={() => setHiddenMenuIds({})} className="px-3 py-1 bg-green-500 text-white rounded-lg text-sm font-bold hover:bg-green-600">すべて表示</button>
+                          <button onClick={() => { const h = {}; menus.forEach(m => h[m.id] = true); setHiddenMenuIds(h); }} className="px-3 py-1 bg-gray-400 text-white rounded-lg text-sm font-bold hover:bg-gray-500">すべて非表示</button>
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+                        {menus.map(m => (<label key={m.id} className={`flex items-center gap-2 cursor-pointer p-3 rounded-lg border-2 transition-colors ${hiddenMenuIds[m.id] ? 'bg-gray-100 border-gray-300 opacity-60' : 'bg-white border-green-300 hover:bg-green-100'}`}><input type="checkbox" checked={!hiddenMenuIds[m.id]} onChange={() => toggleMenuVisibility(m.id)} className="w-5 h-5 rounded" /><span className={`font-medium text-sm ${hiddenMenuIds[m.id] ? 'text-gray-400 line-through' : 'text-gray-800'}`}>{m.name || '(未入力)'}</span></label>))}
+                      </div>
+                      <p className="text-xs text-green-700 mt-2">※ チェックを外したメニューは一覧表と印刷から除外されます</p>
+                    </div>
+                  )}
+                  {showPrintSettings && (
+                    <div className="mt-4 bg-blue-50 border-2 border-blue-200 rounded-xl p-4">
+                      <h3 className="font-bold text-blue-800 mb-3">📋 印刷時に表示する項目</h3>
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                        {[{key:'allergens',label:'アレルゲン'},{key:'dietary',label:'食事制限対応'},{key:'ingredients',label:'原材料'},{key:'price',label:'価格'},{key:'description',label:'商品説明'}].map(c => (
+                          <label key={c.key} className="flex items-center gap-2 cursor-pointer bg-white p-3 rounded-lg border border-blue-200 hover:bg-blue-100"><input type="checkbox" checked={printColumns[c.key]} onChange={() => setPrintColumns(p => ({...p, [c.key]: !p[c.key]}))} className="w-5 h-5 rounded" /><span className="font-medium">{c.label}</span></label>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* コンタミネーション情報サマリー（共有調理場アレルゲンアイコン一覧付き） */}
+                {(() => {
+                  const riskMap = {};
+                  const dedicatedMenus = [];
+                  visibleMenus.forEach(m => {
+                    if (m.cookingArea === 'shared') {
+                      if (Object.keys(m.allergens).some(a => m.allergens[a])) riskMap['shared'] = { icon: '🍳', label: '共有調理エリア', desc: '共有の調理エリアを使用しており、アレルゲン同士のコンタミネーションの可能性があります' };
+                      if (m.allergens['小麦']) riskMap['wheat'] = { icon: '🌾', label: '小麦粉の飛散', desc: '小麦粉は空気中に舞いやすく、広範囲にコンタミネーションのリスクがあります' };
+                      if (m.allergens['えび'] || m.allergens['かに']) riskMap['shellfish'] = { icon: '🦐', label: '甲殻類の付着', desc: '甲殻類は調理器具への付着が強く、十分な洗浄が必要です' };
+                      if (['落花生','アーモンド','カシューナッツ','くるみ'].some(n => m.allergens[n])) riskMap['nuts'] = { icon: '🥜', label: 'ナッツ類', desc: 'ナッツ類は微量でも重篤なアレルギー反応を起こす可能性があります' };
+                    } else { dedicatedMenus.push(m.name); }
+                  });
+                  const risks = Object.values(riskMap);
+                  return (risks.length > 0 || dedicatedMenus.length > 0 || sharedAllergensList.length > 0) ? (
+                    <div className="bg-yellow-50 border-2 border-yellow-400 rounded-xl p-5 mb-6">
+                      <h3 className="text-lg font-bold text-yellow-800 mb-4 flex items-center gap-2"><AlertCircle size={22} className="text-yellow-600" />コンタミネーション（交差汚染）に関する注意事項</h3>
+
+                      {/* 共有調理エリアで使用されるアレルゲン食品アイコン一覧 */}
+                      {sharedAllergensList.length > 0 && (
+                        <div className="bg-white border border-yellow-300 rounded-lg p-4 mb-4">
+                          <p className="text-sm font-bold text-yellow-900 mb-3">当店の共有調理エリアで使用されるアレルゲン食品：</p>
+                          <div className="flex flex-wrap gap-2">
+                            {sharedAllergensList.map(a => (
+                              <div key={a} className="flex flex-col items-center bg-red-50 border-2 border-red-300 rounded-xl p-2" style={{minWidth:'56px'}}>
+                                <div className="text-2xl mb-1">{allergenIcons[a]}</div>
+                                <span className="text-xs font-bold text-red-800">{a}</span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {risks.length > 0 && (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
+                          {risks.map((r, i) => (
+                            <div key={i} className="flex items-start gap-3 bg-white border border-yellow-300 rounded-lg p-3">
+                              <div className="w-10 h-10 bg-yellow-100 border-2 border-yellow-400 rounded-xl flex items-center justify-center text-xl flex-shrink-0">{r.icon}</div>
+                              <div><p className="text-sm font-bold text-yellow-900">{r.label}</p><p className="text-xs text-yellow-700 leading-relaxed">{r.desc}</p></div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      {dedicatedMenus.length > 0 && (
+                        <div className="flex items-start gap-3 bg-green-50 border border-green-300 rounded-lg p-3 mt-2">
+                          <div className="w-10 h-10 bg-green-100 border-2 border-green-400 rounded-xl flex items-center justify-center text-xl flex-shrink-0">✅</div>
+                          <div><p className="text-sm font-bold text-green-800">専用調理エリア使用メニュー</p><p className="text-xs text-green-700">{dedicatedMenus.join('、')}</p></div>
+                        </div>
+                      )}
+                    </div>
+                  ) : null;
+                })()}
+
+                {/* 画面用テーブル */}
+                <div className="bg-white rounded-xl shadow-lg overflow-hidden no-print">
+                  <div className="overflow-x-auto">
+                    <table className="w-full">
+                      <thead><tr className="bg-gradient-to-r from-orange-500 to-red-500 text-white">
+                        <th className="p-4 text-left font-bold border-r border-orange-400 sticky left-0 bg-orange-500 z-10" style={{minWidth:'170px'}}>メニュー名</th>
+                        <th className="p-4 text-left font-bold border-r border-orange-400" style={{minWidth:'300px'}}>含まれるアレルゲン</th>
+                        <th className="p-4 text-left font-bold" style={{minWidth:'180px'}}>食事制限対応</th>
+                      </tr></thead>
+                      <tbody>
+                        {visibleMenus.map((menu, idx) => {
+                          const al = Object.keys(menu.allergens).filter(a => menu.allergens[a]);
+                          const dl = Object.keys(menu.dietaryInfo).filter(d => menu.dietaryInfo[d]);
+                          return (
+                            <tr key={menu.id} className={`border-b ${idx%2===0?'bg-white':'bg-orange-50'} hover:bg-orange-100 transition-colors`}>
+                              <td className="p-4 border-r sticky left-0 z-10" style={{background:idx%2===0?'white':'#ffedd5'}}>
+                                <span className="font-bold text-lg text-gray-800">{menu.name||'(未入力)'}</span>
+                                {menu.cookingArea === 'dedicated' && <span className="ml-2 px-2 py-0.5 bg-green-100 text-green-700 border border-green-300 rounded text-xs font-bold">専用調理場</span>}
+                              </td>
+                              <td className="p-4 border-r">
+                                {al.length > 0 ? (<div className="flex flex-wrap gap-2">{al.map(a => <div key={a} className="flex flex-col items-center bg-red-50 border-2 border-red-300 rounded-lg p-2" style={{minWidth:'52px'}}><div className="text-xl mb-1">{allergenIcons[a]}</div><span className="text-xs font-bold text-red-800">{a}</span></div>)}</div>) : <div className="flex items-center gap-2 text-green-600"><CheckCircle size={18} /><span className="text-sm font-bold">不使用</span></div>}
+                              </td>
+                              <td className="p-4">
+                                {dl.length > 0 ? (<div className="flex flex-wrap gap-1">{dl.map(d => <div key={d} className="flex items-center gap-1 bg-green-100 border border-green-300 rounded-lg px-2 py-1"><span>{dietaryRestrictions[d].emoji}</span><span className="text-xs font-bold text-green-800">{dietaryRestrictions[d].name}</span></div>)}</div>) : <span className="text-gray-400">-</span>}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                {/* 説明 */}
+                <div className="mt-8 bg-white rounded-xl shadow-lg p-6 border-2 border-blue-200 no-print">
+                  <h3 className="text-xl font-bold text-blue-700 mb-4 flex items-center gap-2"><Info size={24} />アレルギー表示について</h3>
+                  <div className="space-y-2 text-sm text-gray-700">
+                    <p><strong>コンタミ情報:</strong> コンタミネーションに関する注意事項は一覧表の冒頭にまとめて表示しています。</p>
+                    <p><strong>印刷設定:</strong> 印刷時に表示する項目（原材料・価格・説明等）を選択できます。</p>
+                    <p className="flex items-start gap-2"><AlertCircle size={16} className="text-red-500 flex-shrink-0 mt-0.5" /><span>アレルギーをお持ちのお客様は、ご注文の際に必ずスタッフにお申し付けください。</span></p>
+                  </div>
+                </div>
+
+                {/* 印刷専用テーブル */}
+                <div className="print-only mt-4">
+                  {/* 印刷用コンタミサマリー（アレルゲンアイコン一覧付き） */}
+                  {(() => {
+                    const riskMap = {};
+                    const dedicatedMenus = [];
+                    visibleMenus.forEach(m => {
+                      if (m.cookingArea === 'shared') {
+                        if (Object.keys(m.allergens).some(a => m.allergens[a])) riskMap['shared'] = { icon: '🍳', label: '共有調理エリア', desc: '共有の調理エリアを使用しており、コンタミネーションの可能性があります' };
+                        if (m.allergens['小麦']) riskMap['wheat'] = { icon: '🌾', label: '小麦粉の飛散', desc: '小麦粉は広範囲にコンタミネーションのリスクがあります' };
+                        if (m.allergens['えび'] || m.allergens['かに']) riskMap['shellfish'] = { icon: '🦐', label: '甲殻類の付着', desc: '甲殻類は調理器具への付着リスクがあります' };
+                        if (['落花生','アーモンド','カシューナッツ','くるみ'].some(n => m.allergens[n])) riskMap['nuts'] = { icon: '🥜', label: 'ナッツ類', desc: '微量でも重篤な反応の可能性があります' };
+                      } else { dedicatedMenus.push(m.name); }
+                    });
+                    const risks = Object.values(riskMap);
+                    return (risks.length > 0 || sharedAllergensList.length > 0) ? (
+                      <div className="print-color-exact" style={{background:'#fefce8', border:'2px solid #facc15', borderRadius:'10px', padding:'14px 16px', marginBottom:'16px'}}>
+                        <p style={{fontWeight:'bold', fontSize:'13px', color:'#854d0e', margin:'0 0 8px 0'}}>⚠️ コンタミネーション（交差汚染）に関する注意事項</p>
+                        {sharedAllergensList.length > 0 && (
+                          <div style={{background:'white', border:'1.5px solid #fde68a', borderRadius:'8px', padding:'8px 10px', marginBottom:'10px'}}>
+                            <p style={{fontSize:'10px', fontWeight:'bold', color:'#854d0e', margin:'0 0 6px 0'}}>共有調理エリアで使用されるアレルゲン食品：</p>
+                            <div style={{display:'flex', flexWrap:'wrap', gap:'5px'}}>
+                              {sharedAllergensList.map(a => (
+                                <div key={a} className="print-color-exact" style={{display:'flex', flexDirection:'column', alignItems:'center', background:'#fef2f2', border:'1.5px solid #fca5a5', borderRadius:'8px', padding:'3px 5px', minWidth:'40px'}}>
+                                  <span style={{fontSize:'16px', lineHeight:'1'}}>{allergenIcons[a]}</span>
+                                  <span style={{fontSize:'7px', fontWeight:'bold', color:'#991b1b', marginTop:'1px'}}>{a}</span>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                        <div style={{display:'grid', gridTemplateColumns:'repeat(2, 1fr)', gap:'6px'}}>
+                          {risks.map((r, i) => (
+                            <div key={i} className="print-color-exact" style={{display:'flex', alignItems:'flex-start', gap:'6px', background:'white', border:'1px solid #fde68a', borderRadius:'6px', padding:'6px 8px'}}>
+                              <div className="print-color-exact" style={{width:'28px', height:'28px', background:'#fef9c3', border:'1px solid #facc15', borderRadius:'6px', display:'flex', alignItems:'center', justifyContent:'center', fontSize:'14px', flexShrink:0}}>{r.icon}</div>
+                              <div><p style={{fontSize:'10px', fontWeight:'bold', color:'#854d0e', margin:0}}>{r.label}</p><p style={{fontSize:'8px', color:'#a16207', margin:0, lineHeight:'1.3'}}>{r.desc}</p></div>
+                            </div>
+                          ))}
+                        </div>
+                        {dedicatedMenus.length > 0 && <p style={{fontSize:'10px', color:'#166534', margin:'8px 0 0 0'}}>✅ 専用調理エリア使用: {dedicatedMenus.join('、')}</p>}
+                      </div>
+                    ) : null;
+                  })()}
+
+                  <table style={{width:'100%', borderCollapse:'collapse', fontSize:'11px'}}>
+                    <thead><tr>
+                      <th className="print-color-exact" style={{background:'linear-gradient(to right, #f97316, #dc2626)', color:'white', padding:'8px 10px', textAlign:'left', fontWeight:'bold', fontSize:'12px', borderBottom:'2px solid #c2410c', width:'20%'}}>メニュー名</th>
+                      {printColumns.price && <th className="print-color-exact" style={{background:'linear-gradient(to right, #f97316, #dc2626)', color:'white', padding:'8px 6px', textAlign:'left', fontWeight:'bold', fontSize:'12px', borderBottom:'2px solid #c2410c', width:'8%'}}>価格</th>}
+                      {printColumns.description && <th className="print-color-exact" style={{background:'linear-gradient(to right, #f97316, #dc2626)', color:'white', padding:'8px 6px', textAlign:'left', fontWeight:'bold', fontSize:'12px', borderBottom:'2px solid #c2410c', width:'15%'}}>説明</th>}
+                      {printColumns.ingredients && <th className="print-color-exact" style={{background:'linear-gradient(to right, #f97316, #dc2626)', color:'white', padding:'8px 6px', textAlign:'left', fontWeight:'bold', fontSize:'12px', borderBottom:'2px solid #c2410c', width:'17%'}}>原材料</th>}
+                      {printColumns.allergens && <th className="print-color-exact" style={{background:'linear-gradient(to right, #f97316, #dc2626)', color:'white', padding:'8px 6px', textAlign:'left', fontWeight:'bold', fontSize:'12px', borderBottom:'2px solid #c2410c'}}>含まれるアレルゲン</th>}
+                      {printColumns.dietary && <th className="print-color-exact" style={{background:'linear-gradient(to right, #f97316, #dc2626)', color:'white', padding:'8px 6px', textAlign:'left', fontWeight:'bold', fontSize:'12px', borderBottom:'2px solid #c2410c', width:'13%'}}>食事制限</th>}
+                    </tr></thead>
+                    <tbody>
+                      {visibleMenus.map((menu, idx) => {
+                        const al = Object.keys(menu.allergens).filter(a => menu.allergens[a]);
+                        const dl = Object.keys(menu.dietaryInfo).filter(d => menu.dietaryInfo[d]);
+                        return (
+                          <tr key={menu.id} style={{pageBreakInside:'avoid', background: idx%2===0?'#ffffff':'#fff7ed', borderBottom:'1px solid #e5e7eb'}}>
+                            <td style={{padding:'8px 10px', fontWeight:'bold', fontSize:'13px', color:'#1f2937', verticalAlign:'top', borderRight:'1px solid #e5e7eb'}}>
+                              {menu.name}
+                              {menu.cookingArea === 'dedicated' && <span className="print-color-exact" style={{display:'inline-block', marginLeft:'4px', fontSize:'8px', fontWeight:'bold', color:'#166534', background:'#dcfce7', border:'1px solid #86efac', borderRadius:'3px', padding:'1px 4px', verticalAlign:'middle'}}>専用</span>}
+                            </td>
+                            {printColumns.price && <td style={{padding:'8px 6px', fontSize:'12px', color:'#ea580c', fontWeight:'bold', verticalAlign:'top', borderRight:'1px solid #e5e7eb'}}>{menu.price||'-'}</td>}
+                            {printColumns.description && <td style={{padding:'8px 6px', fontSize:'10px', color:'#4b5563', verticalAlign:'top', borderRight:'1px solid #e5e7eb', lineHeight:'1.4'}}>{menu.description ? (menu.description.length > 50 ? menu.description.substring(0,50)+'…' : menu.description) : '-'}</td>}
+                            {printColumns.ingredients && <td style={{padding:'8px 6px', fontSize:'10px', color:'#4b5563', verticalAlign:'top', borderRight:'1px solid #e5e7eb', lineHeight:'1.4'}}>{menu.ingredients ? (menu.ingredients.length > 60 ? menu.ingredients.substring(0,60)+'…' : menu.ingredients) : '-'}</td>}
+                            {printColumns.allergens && <td style={{padding:'6px', verticalAlign:'top', borderRight:'1px solid #e5e7eb'}}>
+                              {al.length > 0 ? (<div style={{display:'flex', flexWrap:'wrap', gap:'4px'}}>{al.map(a => (<div key={a} className="print-color-exact" style={{display:'flex', flexDirection:'column', alignItems:'center', background:'#fef2f2', border:'1.5px solid #fca5a5', borderRadius:'6px', padding:'3px 4px', minWidth:'38px'}}><span style={{fontSize:'14px', lineHeight:'1'}}>{allergenIcons[a]}</span><span style={{fontSize:'8px', fontWeight:'bold', color:'#991b1b', marginTop:'1px'}}>{a}</span></div>))}</div>) : <span style={{color:'#16a34a', fontWeight:'bold', fontSize:'11px'}}>✅ 不使用</span>}
+                            </td>}
+                            {printColumns.dietary && <td style={{padding:'6px', verticalAlign:'top'}}>
+                              {dl.length > 0 ? (<div style={{display:'flex', flexWrap:'wrap', gap:'3px'}}>{dl.map(d => (<span key={d} className="print-color-exact" style={{display:'inline-flex', alignItems:'center', gap:'2px', background:'#f0fdf4', border:'1px solid #86efac', borderRadius:'4px', padding:'2px 5px', fontSize:'9px', fontWeight:'bold', color:'#166534'}}>{dietaryRestrictions[d].emoji}{dietaryRestrictions[d].name}</span>))}</div>) : <span style={{color:'#9ca3af', fontSize:'10px'}}>-</span>}
+                            </td>}
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                  <div style={{marginTop:'24px', paddingTop:'12px', borderTop:'3px solid #f97316', textAlign:'center'}}>
+                    <div className="print-color-exact" style={{background:'#fed7aa', borderRadius:'8px', padding:'12px', marginBottom:'8px'}}>
+                      <p style={{fontSize:'13px', fontWeight:'bold', color:'#1f2937', margin:'0 0 4px 0'}}>⚠️ アレルギーをお持ちのお客様は、ご注文の際に必ずスタッフにお申し付けください</p>
+                      <p style={{fontSize:'11px', color:'#4b5563', margin:0}}>Please inform staff if you have any food allergies</p>
+                    </div>
+                    <p style={{fontSize:'9px', color:'#9ca3af'}}>Created with アレオケ！</p>
+                  </div>
+                </div>
+              </div>
+              );
+            })()}
+
+            {/* ===== カード選択ビュー ===== */}
+            {view === 'cardSelect' && (
+              <div className="animate-fade-in max-w-3xl mx-auto">
+                <div className="bg-white rounded-xl shadow-md p-6 mb-6">
+                  <h2 className="text-2xl font-bold mb-2">カードを作成するメニューを選択</h2>
+                  <p className="text-gray-500 text-sm">メニューを選ぶとカードのプレビュー・印刷画面に進みます</p>
+                </div>
+                <div className="grid gap-3">
+                  {menus.map(menu => {
+                    const ac = Object.keys(menu.allergens).filter(a => menu.allergens[a]);
+                    return (
+                      <button key={menu.id} onClick={() => { setSelectedCard(menu); setView('card'); }} className="bg-white rounded-xl shadow-md hover:shadow-xl transition-all p-5 text-left flex items-center gap-4 border-2 border-transparent hover:border-orange-300">
+                        <div className="w-12 h-12 bg-gradient-to-br from-orange-100 to-red-100 rounded-xl flex items-center justify-center text-2xl flex-shrink-0">🃏</div>
+                        <div className="flex-1">
+                          <h3 className="text-lg font-bold text-gray-800">{menu.name || '(未入力)'}</h3>
+                          {ac.length > 0 && <div className="flex flex-wrap gap-1 mt-1">{ac.slice(0,5).map(a => <span key={a} className="text-sm">{allergenIcons[a]}</span>)}{ac.length > 5 && <span className="text-xs text-gray-500">+{ac.length-5}</span>}</div>}
+                        </div>
+                        <ChevronRight size={20} className="text-gray-400" />
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* ===== カードビュー（山折りカード対応） ===== */}
+            {view === 'card' && selectedCard && (() => {
+              const pa = Object.keys(selectedCard.allergens).filter(a => selectedCard.allergens[a]);
+              const risks = getContaminationRisks(selectedCard);
+              const theme = colorThemes[cardColor];
+
+              const TentCardHalf = ({ inverted }) => {
+                const dl = Object.keys(selectedCard.dietaryInfo).filter(d => selectedCard.dietaryInfo[d]);
+                const cRisks = getContaShort(selectedCard);
+                return (
+                <div style={{ width:'12cm', minHeight:'5.5cm', margin:'0 auto', background: cardStyle==='solid' ? `linear-gradient(135deg, ${theme.hex1}, ${theme.hex2})` : 'white', transform: inverted ? 'rotate(180deg)' : 'none', display:'flex', flexDirection:'row', padding:'14px 18px', boxSizing:'border-box', border:`2.5px solid ${theme.hex1}` }}>
+                  <div style={{width:'46%', display:'flex', flexDirection:'column', justifyContent:'center', paddingRight:'14px', borderRight: cardStyle==='solid' ? '1.5px solid rgba(255,255,255,0.3)' : `1.5px solid ${theme.hex1}40`}}>
+                    <div style={{display:'inline-block', background:`linear-gradient(to right, ${theme.hex1}, ${theme.hex2})`, color:'white', padding:'2px 10px', borderRadius:'999px', marginBottom:'6px', alignSelf:'flex-start'}}><span style={{fontWeight:'bold', fontSize:'9px'}}>🍽️ アレオケ！</span></div>
+                    <h2 style={{fontSize:'28px', fontWeight:'900', marginBottom:'4px', lineHeight:'1.15', color: textColor==='light'&&cardStyle==='solid'?'white':'#111827', letterSpacing:'-0.5px'}}>{selectedCard.name}</h2>
+                    {selectedCard.price && <div style={{fontSize:'18px', fontWeight:'bold', marginBottom:'6px', color: textColor==='light'&&cardStyle==='solid'?'white':theme.hex1}}>{selectedCard.price}</div>}
+                    {selectedCard.description && <p style={{fontSize:'10px', marginBottom:'6px', color: textColor==='light'&&cardStyle==='solid'?'rgba(255,255,255,0.85)':'#6b7280', lineHeight:'1.45'}}>{selectedCard.description}</p>}
+                    {dl.length > 0 && <div style={{display:'flex', flexWrap:'wrap', gap:'3px', marginTop:'2px'}}>{dl.map(d => <span key={d} style={{display:'inline-flex', alignItems:'center', gap:'2px', background: cardStyle==='solid'?'rgba(255,255,255,0.2)':'#f0fdf4', border: cardStyle==='solid'?'1px solid rgba(255,255,255,0.3)':'1px solid #86efac', borderRadius:'4px', padding:'1px 6px', fontSize:'9px', fontWeight:'bold', color: cardStyle==='solid'&&textColor==='light'?'white':'#166534'}}>{dietaryRestrictions[d].emoji} {dietaryRestrictions[d].name}</span>)}</div>}
+                    <div style={{marginTop:'auto', paddingTop:'5px'}}><p style={{fontSize:'7.5px', color: textColor==='light'&&cardStyle==='solid'?'rgba(255,255,255,0.6)':'#9ca3af', lineHeight:'1.3'}}>⚠️ アレルギーをお持ちの方はスタッフまでお申し付けください</p></div>
+                  </div>
+                  <div style={{width:'54%', display:'flex', flexDirection:'column', justifyContent:'center', paddingLeft:'14px'}}>
+                    {pa.length > 0 ? (<div>
+                      <p style={{color: cardStyle==='solid'&&textColor==='light'?'white':'#b91c1c', fontWeight:'bold', fontSize:'11px', marginBottom:'8px', textAlign:'center'}}>⚠️ 含まれるアレルゲン</p>
+                      <div style={{display:'grid', gridTemplateColumns: pa.length <= 4 ? 'repeat(2, 1fr)' : 'repeat(3, 1fr)', gap:'5px'}}>
+                        {pa.map(a => (<div key={a} style={{display:'flex', flexDirection:'column', alignItems:'center', background: cardStyle==='solid'?'rgba(255,255,255,0.15)':'#fef2f2', border: cardStyle==='solid'?'1px solid rgba(255,255,255,0.3)':'1px solid #fca5a5', borderRadius:'8px', padding:'4px 2px'}}><span style={{fontSize:'18px', lineHeight:'1'}}>{allergenIcons[a]}</span><span style={{fontSize:'8.5px', fontWeight:'bold', color: cardStyle==='solid'&&textColor==='light'?'white':'#991b1b', textAlign:'center', marginTop:'1px'}}>{a}</span></div>))}
+                      </div>
+                      {cRisks.length > 0 && <div style={{marginTop:'6px', textAlign:'center'}}>{cRisks.map((r,i) => <span key={i} style={{display:'inline-block', fontSize:'7.5px', fontWeight:'bold', color: cardStyle==='solid'&&textColor==='light'?'rgba(255,255,200,0.9)':'#92400e', background: cardStyle==='solid'?'rgba(255,255,255,0.12)':'#fefce8', border: cardStyle==='solid'?'none':'1px solid #fde68a', borderRadius:'3px', padding:'1px 5px', margin:'0 2px'}}>⚠️{r}</span>)}</div>}
+                    </div>) : (<div style={{textAlign:'center'}}><div style={{fontSize:'40px', marginBottom:'6px'}}>✅</div><span style={{color: cardStyle==='solid'&&textColor==='light'?'white':'#16a34a', fontWeight:'bold', fontSize:'16px'}}>アレルゲン不使用</span></div>)}
+                  </div>
+                </div>);
+              };
+
+              return (
+                <>
+                  <div className="bg-white rounded-xl shadow-md p-4 mb-6 no-print animate-fade-in">
+                    <div className="flex justify-between items-start flex-wrap gap-3">
+                      <h2 className="text-2xl font-bold">アレルギーカード</h2>
+                      <div className="flex gap-3 items-center flex-wrap">
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm font-bold text-gray-700">形式:</span>
+                          <button onClick={() => setCardFormat('standard')} className={`px-3 py-1 rounded-lg border-2 text-sm ${cardFormat==='standard'?'bg-orange-500 text-white border-orange-500':'bg-white text-gray-700 border-gray-300'}`}>通常カード</button>
+                          <button onClick={() => setCardFormat('tent')} className={`px-3 py-1 rounded-lg border-2 text-sm ${cardFormat==='tent'?'bg-orange-500 text-white border-orange-500':'bg-white text-gray-700 border-gray-300'}`}>🏕️ 山折り</button>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm font-bold text-gray-700">スタイル:</span>
+                          <button onClick={() => setCardStyle('border')} className={`px-3 py-1 rounded-lg border-2 text-sm ${cardStyle==='border'?'bg-blue-500 text-white border-blue-500':'bg-white text-gray-700 border-gray-300'}`}>枠線</button>
+                          <button onClick={() => setCardStyle('solid')} className={`px-3 py-1 rounded-lg border-2 text-sm ${cardStyle==='solid'?'bg-blue-500 text-white border-blue-500':'bg-white text-gray-700 border-gray-300'}`}>ベタ塗り</button>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm font-bold text-gray-700">文字色:</span>
+                          <button onClick={() => setTextColor('dark')} className={`px-3 py-1 rounded-lg border-2 text-sm ${textColor==='dark'?'bg-gray-800 text-white border-gray-800':'bg-white text-gray-700 border-gray-300'}`}>黒</button>
+                          <button onClick={() => setTextColor('light')} className={`px-3 py-1 rounded-lg border-2 text-sm ${textColor==='light'?'bg-gray-100 text-gray-800 border-gray-400':'bg-white text-gray-700 border-gray-300'}`}>白</button>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm font-bold text-gray-700">カラー:</span>
+                          {Object.keys(colorThemes).map(c => (<button key={c} onClick={() => setCardColor(c)} className={`w-8 h-8 rounded-lg bg-gradient-to-r ${colorThemes[c].gradient} ${cardColor===c?'ring-4 ring-offset-2 ring-gray-400':''} hover:scale-110 transition-transform`} title={c} />))}
+                        </div>
+                        <button onClick={() => window.print()} className="px-6 py-2 bg-orange-500 text-white rounded-lg font-bold hover:bg-orange-600 flex items-center gap-2"><Printer size={16} />印刷</button>
+                      </div>
+                    </div>
+                    {cardFormat === 'tent' && (
+                      <div className="mt-3 bg-amber-50 border border-amber-300 rounded-lg p-3 text-sm text-amber-800">
+                        💡 <strong>山折りカード:</strong> 幅12cmで印刷されます。中央の点線で山折りにして立てて使えます。
+                      </div>
+                    )}
+                  </div>
+
+                  {/* 山折りカード */}
+                  {cardFormat === 'tent' && (
+                    <div style={{width:'12cm', margin:'0 auto'}}>
+                      <div className="tent-card-page" style={{borderRadius:'12px', overflow:'hidden'}}>
+                        <TentCardHalf inverted={true} />
+                        <div className="no-print" style={{borderTop:'2.5px dashed #f97316', position:'relative', height:'22px'}}><div style={{position:'absolute', left:'50%', transform:'translateX(-50%)', top:'-10px', background:'white', padding:'0 12px', color:'#f97316', fontWeight:'bold', fontSize:'11px', whiteSpace:'nowrap'}}>--- ✂️ ここで山折り ---</div></div>
+                        <div className="print-only" style={{borderTop:'2.5px dashed #999'}}></div>
+                        <TentCardHalf inverted={false} />
+                      </div>
+                    </div>
+                  )}
+
+                  {/* 通常カード */}
+                  {cardFormat === 'standard' && (
+                    <div className={`max-w-3xl mx-auto rounded-2xl shadow-2xl p-10 ${cardStyle==='solid'?`bg-gradient-to-br ${theme.gradient}`:`bg-white border-4 ${theme.border}`}`}>
+                      <div className={`text-center mb-8 ${textColor==='light'&&cardStyle==='solid'?'text-white':''}`}>
+                        <div className={`inline-block ${cardStyle==='solid'?'bg-white bg-opacity-20':`bg-gradient-to-r ${theme.gradient}`} text-white px-6 py-2 rounded-full mb-4`}><h1 className="text-2xl font-bold">🍽️ アレオケ！</h1></div>
+                        <h2 className={`text-4xl font-bold mb-2 ${textColor==='light'&&cardStyle==='solid'?'text-white':'text-gray-800'}`}>{selectedCard.name}</h2>
+                        {selectedCard.price && <div className={`text-3xl font-bold mt-3 ${textColor==='light'&&cardStyle==='solid'?'text-white':theme.text}`}>{selectedCard.price}</div>}
+                      </div>
+                      {selectedCard.description && (
+                        <div className={`mb-8 rounded-xl p-6 border-2 ${cardStyle==='solid'?'bg-white bg-opacity-20 border-white border-opacity-30':`bg-gradient-to-r ${theme.bg} ${theme.borderColor}`}`}>
+                          <p className={`text-lg leading-relaxed text-center font-medium ${textColor==='light'&&cardStyle==='solid'?'text-white':'text-gray-800'}`}>{selectedCard.description}</p>
+                        </div>
+                      )}
+                      {selectedCard.ingredients && (
+                        <div className={`mb-8 rounded-xl p-6 ${cardStyle==='solid'?'bg-white bg-opacity-10':'bg-gray-50'}`}>
+                          <h3 className={`text-lg font-bold mb-3 ${textColor==='light'&&cardStyle==='solid'?'text-white':'text-gray-700'}`}>📝 原材料</h3>
+                          <p className={textColor==='light'&&cardStyle==='solid'?'text-white text-opacity-90':'text-gray-700'}>{selectedCard.ingredients}</p>
+                        </div>
+                      )}
+                      {pa.length > 0 && (
+                        <div className="mb-8"><h3 className="text-xl font-bold mb-4 text-red-700 flex items-center gap-2"><AlertCircle size={24} />含まれるアレルゲン</h3>
+                          <div className="grid grid-cols-4 sm:grid-cols-6 gap-4">{pa.map(a => (<div key={a} className="flex flex-col items-center bg-red-50 border-2 border-red-300 rounded-xl p-3"><div className="text-4xl mb-2">{allergenIcons[a]}</div><span className="text-sm font-bold text-red-800 text-center">{a}</span></div>))}</div>
+                        </div>
+                      )}
+                      {risks.length > 0 && (
+                        <div className="mb-8 bg-yellow-50 border-2 border-yellow-400 rounded-xl p-6">
+                          <h3 className="text-lg font-bold mb-3 text-yellow-800 flex items-center gap-2"><AlertCircle size={24} className="text-yellow-600" />コンタミネーションの注意</h3>
+                          <ul className="space-y-2">{risks.map((r,i) => <li key={i} className="text-yellow-700 flex items-start gap-2"><span className="text-yellow-500 font-bold mt-1">•</span><span>{r.message}</span></li>)}</ul>
+                        </div>
+                      )}
+                      {selectedCard.notes && (<div className="mb-8 bg-blue-50 rounded-xl p-6"><h3 className="text-lg font-bold mb-3">💬 備考</h3><p>{selectedCard.notes}</p></div>)}
+                      <div className="text-center pt-6 border-t-2"><div className="bg-gradient-to-r from-orange-100 to-red-100 rounded-lg p-4"><p className="font-medium">⚠️ アレルギーをお持ちのお客様は、ご注文の際に必ずスタッフにお申し付けください</p></div></div>
+                    </div>
+                  )}
+                </>
+              );
+            })()}
+
+            {/* ===== 設定・データ管理ビュー ===== */}
+            {view === 'settings' && (
+              <div className="animate-fade-in max-w-3xl mx-auto">
+                <div className="bg-white rounded-xl shadow-md p-6 mb-6">
+                  <h2 className="text-2xl font-bold mb-2">設定・データ管理</h2>
+                  <p className="text-gray-500 text-sm">データのエクスポート・インポートを管理します</p>
+                </div>
+
+                <div className="space-y-4">
+                  {/* データ概要 */}
+                  <div className="bg-white rounded-xl shadow-md p-6">
+                    <h3 className="text-lg font-bold text-gray-800 mb-4 flex items-center gap-2">📊 データ概要</h3>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                      <div className="bg-orange-50 rounded-lg p-4 text-center border border-orange-200">
+                        <div className="text-3xl font-bold text-orange-600">{menus.length}</div>
+                        <div className="text-sm text-gray-600 mt-1">登録メニュー</div>
+                      </div>
+                      <div className="bg-red-50 rounded-lg p-4 text-center border border-red-200">
+                        <div className="text-3xl font-bold text-red-600">{new Set(menus.flatMap(m => Object.keys(m.allergens).filter(a => m.allergens[a]))).size}</div>
+                        <div className="text-sm text-gray-600 mt-1">使用アレルゲン種</div>
+                      </div>
+                      <div className="bg-green-50 rounded-lg p-4 text-center border border-green-200">
+                        <div className="text-3xl font-bold text-green-600">{menus.filter(m => Object.keys(m.dietaryInfo).some(d => m.dietaryInfo[d])).length}</div>
+                        <div className="text-sm text-gray-600 mt-1">食事制限対応</div>
+                      </div>
+                      <div className="bg-blue-50 rounded-lg p-4 text-center border border-blue-200">
+                        <div className="text-3xl font-bold text-blue-600">{menus.filter(m => m.cookingArea === 'dedicated').length}</div>
+                        <div className="text-sm text-gray-600 mt-1">専用調理場</div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* エクスポート・インポート */}
+                  <div className="bg-white rounded-xl shadow-md p-6">
+                    <h3 className="text-lg font-bold text-gray-800 mb-4 flex items-center gap-2">💾 データのエクスポート・インポート</h3>
+                    <div className="space-y-3">
+                      <button onClick={exportData} disabled={menus.length===0} className={`w-full px-6 py-4 rounded-xl font-bold text-lg flex items-center justify-center gap-3 ${menus.length===0?'bg-gray-200 text-gray-400':'bg-blue-500 text-white hover:bg-blue-600 shadow-md'}`}>
+                        <Download size={20} />データをエクスポート（JSON）
+                      </button>
+                      <label className="w-full px-6 py-4 bg-green-500 text-white rounded-xl font-bold text-lg hover:bg-green-600 shadow-md flex items-center justify-center gap-3 cursor-pointer">
+                        <Upload size={20} />データをインポート（JSON）
+                        <input type="file" accept=".json" onChange={importData} className="hidden" />
+                      </label>
+                    </div>
+                    <p className="text-xs text-gray-500 mt-3">※ エクスポートしたJSONファイルを別の端末でインポートすることでデータを移行できます</p>
+                  </div>
+
+                  {/* データリセット */}
+                  <div className="bg-white rounded-xl shadow-md p-6 border-2 border-red-200">
+                    <h3 className="text-lg font-bold text-red-700 mb-4 flex items-center gap-2">⚠️ データリセット</h3>
+                    <p className="text-sm text-gray-600 mb-4">すべてのメニューデータを削除します。この操作は取り消せません。</p>
+                    <button onClick={() => { if(confirm('本当にすべてのデータを削除しますか？この操作は取り消せません。')){ setMenus([]); localStorage.removeItem('alleoke_menus'); setView('home'); }}} className="px-6 py-3 bg-red-500 text-white rounded-lg font-bold hover:bg-red-600">
+                      すべてのデータを削除
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+          </div>
+        </div>
+      );
+    };
+
+    ReactDOM.render(<AllergenApp />, document.getElementById('root'));
+  </script>
+</body>
+</html>
